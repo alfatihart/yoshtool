@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 10px;
+            width: 380px;
+        }
+
+        h3 {
+            margin: 0 0 8px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 6px;
+            border: 1px solid #ccc;
+            background: #f3f3f3;
+            border-radius: 4px 4px 0 0;
+            cursor: pointer;
+        }
+
+        .tab-btn.active {
+            background: #fff;
+            font-weight: bold;
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        textarea {
+            width: 100%;
+            height: 160px;
+            margin-top: 8px;
+            font-family: monospace;
+            font-size: 12px;
+            box-sizing: border-box;
+        }
+
+        .row {
+            display: flex;
+            flex-direction: row;
+            gap: 5px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+
+        select {
+            flex: 1;
+            padding: 5px;
+        }
+
+        button {
+            cursor: pointer;
+            padding: 6px 8px;
+            flex: 1;
+            border: 1px solid #ccc;
+            background: #f9f9f9;
+            border-radius: 4px;
+        }
+
+        button:hover:not(:disabled) {
+            background: #e9e9e9;
+        }
+
+        button:disabled {
+            background: #eaeaea;
+            color: #a0a0a0;
+            border-color: #dcdcdc;
+            cursor: not-allowed;
+        }
+
+        #status {
+            margin-top: 8px;
+            font-size: 13px;
+            font-weight: bold;
+            min-height: 16px;
+            text-align: center;
+        }
+
+        .success {
+            color: #2e7d32;
+        }
+
+        .error {
+            color: #c62828;
+        }
+
+        label.inline {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            margin: 6px 0;
+        }
+
+        ul.domain-list {
+            list-style: none;
+            padding: 0;
+            margin: 8px 0;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        ul.domain-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+
+        ul.domain-list li.empty {
+            border: 0;
+            color: #999;
+            justify-content: center;
+            font-style: italic;
+        }
+
+        h4.section-title {
+            margin: 10px 0 2px;
+            font-size: 13px;
+        }
+
+        .badge {
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 10px;
+            margin-left: 6px;
+        }
+
+        .badge.active {
+            background: #e3f2ec;
+            color: #2e7d32;
+        }
+
+        .badge.inactive {
+            background: #f0f0f0;
+            color: #888;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #666;
+            margin: 4px 0 8px;
+        }
+
+        .color-head {
+            display: flex;
+            align-items: stretch;
+            gap: 8px;
+            margin: 8px 0;
+        }
+
+        .color-head .swatch {
+            width: 52px;
+            min-height: 72px;
+            height: auto;
+        }
+
+        .color-values {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .cval {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            padding: 6px 8px;
+        }
+
+        .cval .k {
+            color: #888;
+            font-size: 11px;
+            width: 30px;
+            flex: none;
+        }
+
+        .cval .v {
+            font-family: monospace;
+            font-size: 12px;
+            color: #111;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .swatch {
+            width: 34px;
+            height: 34px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            flex: none;
+        }
+
+        .swatch-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin: 6px 0;
+        }
+
+        .swatch-grid .chip {
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .confirm-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .confirm-backdrop[hidden] {
+            display: none;
+        }
+
+        .confirm-card {
+            background: #fff;
+            border-radius: 6px;
+            padding: 14px;
+            width: 300px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+        }
+
+        #confirm-message {
+            font-size: 13px;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        .confirm-input {
+            width: 100%;
+            padding: 6px;
+            font-family: monospace;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        #confirm-ok.danger {
+            background: #c62828;
+            color: #fff;
+            border-color: #b71c1c;
+        }
+
+        #confirm-ok:disabled {
+            background: #eaeaea;
+            color: #a0a0a0;
+            border-color: #dcdcdc;
+        }
+    </style>
+</head>
+
+<body>
+    <h3>YoshTool</h3>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="dev">Dev</button>
+        <button class="tab-btn" data-tab="tools">Tools</button>
+        <button class="tab-btn" data-tab="cookies">Cookies</button>
+        <button class="tab-btn" data-tab="allowlist">Allowlist</button>
+    </div>
+
+    <div id="panel-cookies" class="tab-panel">
+        <div class="row">
+            <select id="format-select">
+                <option value="json">JSON</option>
+                <option value="header">Header String</option>
+                <option value="netscape">Netscape</option>
+            </select>
+            <button id="btn-export">Export</button>
+        </div>
+        <div class="row">
+            <button id="btn-copy" disabled>Copy</button>
+            <button id="btn-save-file" disabled>Save file</button>
+        </div>
+        <div class="row">
+            <button id="btn-paste">Paste</button>
+            <button id="btn-open-file">Open file</button>
+            <input type="file" id="file-input" accept=".json,.txt" />
+        </div>
+        <div class="row">
+            <button id="btn-import" disabled>Import</button>
+            <button id="btn-clear">Clear</button>
+        </div>
+        <label class="inline">
+            <input type="checkbox" id="chk-remove-old" checked />
+            Hapus cookie lama sebelum import
+        </label>
+        <textarea id="output"
+            placeholder="Paste cookie di sini untuk import, atau klik Export untuk melihat cookie saat ini..."></textarea>
+    </div>
+
+    <div id="panel-allowlist" class="tab-panel">
+        <h4 class="section-title">Cookie</h4>
+        <p class="hint">
+            Hanya domain pada daftar ini yang bisa diekspor/diimpor cookie-nya. Tombol di bawah akan
+            menampilkan dialog izin bawaan Chrome untuk domain tab aktif.
+        </p>
+        <div class="row">
+            <button id="btn-allow-current">Izinkan domain tab ini</button>
+        </div>
+        <ul id="allowlist-items" class="domain-list"></ul>
+
+        <hr />
+
+        <h4 class="section-title">Auto-sensor (mode privasi)</h4>
+        <label class="inline">
+            <input type="checkbox" id="chk-sensor-enabled" checked />
+            Aktifkan auto-sensor realtime
+        </label>
+        <p class="hint">
+            Menutup (blur) data sensitif di halaman secara langsung saat browsing — untuk proteksi
+            screen-share. <strong>Daftar ini terpisah dari Cookie:</strong> menambah domain di sini
+            TIDAK mengizinkan ekspor cookie-nya.
+        </p>
+        <div class="row">
+            <button id="btn-sensor-current">Lindungi domain tab ini</button>
+        </div>
+        <ul id="sensor-items" class="domain-list"></ul>
+    </div>
+
+    <div id="panel-tools" class="tab-panel">
+        <label class="inline">
+            <input type="checkbox" id="chk-auto-refresh" checked />
+            Auto refresh halaman setelah import
+        </label>
+        <hr />
+        <p class="hint">
+            Screenshot: hasil disalin ke clipboard secara default. Centang kotak di bawah untuk
+            menyimpan sebagai berkas (dialog Simpan akan muncul).
+        </p>
+        <label class="inline">
+            <input type="checkbox" id="chk-save-file" />
+            Simpan sebagai file, bukan clipboard
+        </label>
+        <label class="inline">
+            <input type="checkbox" id="chk-redact" />
+            Sensor data sensitif (deteksi &amp; usulkan)
+        </label>
+        <div class="row" id="redact-opts">
+            <select id="redact-method" style="flex: 2">
+                <option value="solid">Sensor: Solid</option>
+                <option value="blur">Sensor: Blur</option>
+            </select>
+            <input type="color" id="redact-color" value="#000000" title="Warna sensor solid"
+                style="flex: 1; min-width: 40px; padding: 2px" />
+        </div>
+        <p class="hint" id="redact-warn" style="display: none">
+            Blur bisa dipulihkan — untuk data sangat sensitif pakai Solid.
+        </p>
+        <div class="row">
+            <button id="btn-capture-area">Capture area</button>
+            <button id="btn-capture-screen">Capture screen area</button>
+        </div>
+        <div class="row">
+            <button id="btn-capture-full">Capture full page</button>
+        </div>
+        <hr />
+        <div class="row">
+            <button id="btn-clear-cache">Clear cache</button>
+            <button id="btn-clear-cookies">Clear cookie</button>
+        </div>
+
+        <hr />
+        <h4 class="section-title">Popup blocker</h4>
+        <div id="pb-enable-wrap">
+            <p class="hint">
+                Blokir popup/popunder (<code>window.open</code>) di semua situs. Butuh izin akses semua
+                situs — diminta lewat tombol ini (dialog Chrome), bukan saat instal.
+            </p>
+            <div class="row">
+                <button id="btn-pb-enable">Aktifkan popup blocker</button>
+            </div>
+        </div>
+        <div id="pb-active-wrap" style="display: none">
+            <label class="inline">
+                <input type="checkbox" id="chk-pb-enabled" />
+                Aktifkan popup blocker
+            </label>
+            <label class="inline">
+                <input type="checkbox" id="chk-pb-strict" />
+                Strict — blokir juga popup dari klik (<code>target=_blank</code>)
+            </label>
+            <label class="inline">
+                <input type="checkbox" id="chk-pb-sameorigin" />
+                Izinkan popup ke domain yang sama
+            </label>
+            <div class="row">
+                <button id="btn-pb-toggle-site">Nonaktifkan di situs ini</button>
+            </div>
+            <p class="hint">
+                Setiap <code>window.open</code> yang diblok menampilkan bar (Izinkan / Latar / Alihkan /
+                Percaya / Blokir). Host OAuth &amp; pembayaran umum sudah di-whitelist default.
+            </p>
+            <h4 class="section-title">Domain tepercaya (whitelist)</h4>
+            <ul id="pb-whitelist-items" class="domain-list"></ul>
+            <h4 class="section-title">Situs nonaktif</h4>
+            <ul id="pb-disabled-items" class="domain-list"></ul>
+        </div>
+    </div>
+
+    <div id="panel-dev" class="tab-panel active">
+        <h4 class="section-title">Isi form (data dummy)</h4>
+        <p class="hint">Isi semua input di tab aktif dengan data palsu locale Indonesia (nama, email,
+            No. HP, NIK, NPWP, alamat, no rekening, kartu uji).</p>
+        <label class="inline">
+            <input type="checkbox" id="chk-faker-skip" />
+            Jangan timpa field yang sudah terisi
+        </label>
+        <div class="row">
+            <button id="btn-fill-form">Isi form</button>
+        </div>
+
+        <hr />
+        <h4 class="section-title">Color picker</h4>
+        <div class="row">
+            <input type="color" id="color-input" value="#2b6cb0" title="Pilih & geser warna"
+                style="flex: none; width: 44px; height: 34px; padding: 2px" />
+            <input type="text" id="color-hex-input" placeholder="#rrggbb" spellcheck="false"
+                style="flex: 1; padding: 6px; font-family: monospace" />
+        </div>
+        <div class="row">
+            <button id="btn-eyedropper">Ambil warna (eyedropper)</button>
+            <button id="btn-palette">Palette halaman</button>
+        </div>
+        <div id="color-result" style="display: none">
+            <div class="color-head">
+                <span class="swatch" id="color-swatch"></span>
+                <div class="color-values">
+                    <button class="cval" id="color-hex"><span class="k">HEX</span><span class="v"></span></button>
+                    <button class="cval" id="color-rgb"><span class="k">RGB</span><span class="v"></span></button>
+                    <button class="cval" id="color-hsl"><span class="k">HSL</span><span class="v"></span></button>
+                </div>
+            </div>
+        </div>
+        <div id="color-history" class="swatch-grid"></div>
+        <div id="palette-wrap" style="display: none">
+            <div class="hint" id="palette-head" style="margin-bottom: 2px"></div>
+            <div id="palette-result" class="swatch-grid"></div>
+        </div>
+
+        <hr />
+        <h4 class="section-title">Font inspector</h4>
+        <p class="hint">Arahkan kursor ke teks untuk melihat font aslinya; klik untuk kartu detail; Esc keluar.</p>
+        <div class="row">
+            <button id="btn-font-inspect">Inspeksi font (hover)</button>
+        </div>
+    </div>
+
+    <div id="status"></div>
+    <div class="row">
+        <button id="btn-open-site" style="display: none">Buka situs</button>
+    </div>
+
+    <div id="confirm-backdrop" class="confirm-backdrop" hidden>
+        <div class="confirm-card">
+            <div id="confirm-message"></div>
+            <input id="confirm-input" class="confirm-input" type="text" hidden />
+            <div class="row">
+                <button id="confirm-cancel">Batal</button>
+                <button id="confirm-ok">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+</body>
+
+</html>
