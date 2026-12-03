@@ -1,0 +1,16 @@
+name = "yoshtool-r2-uploader"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# The R2 bucket the Worker writes to.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "yoshtool-screenshots"
+
+[vars]
+# The bucket's PUBLIC custom domain (R2 → bucket → Settings → Public access → Custom Domains).
+# Returned links are PUBLIC_BASE_URL + "/" + key.
+PUBLIC_BASE_URL = "https://shots.example.com"
+
+# UPLOAD_TOKEN is a SECRET — do NOT put it here. Set it with:
+#   wrangler secret put UPLOAD_TOKEN

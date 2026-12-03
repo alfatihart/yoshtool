@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.44.0
+
+- **New: upload a screenshot to Cloudflare R2 and copy its public link.** Tick **"Upload to R2 &
+  copy link"** in Tools → Screenshot; any capture (area / screen / full / stitch) is then sent to
+  **your** R2 bucket through a tiny uploader Worker, and the public link is copied to the clipboard
+  (and shown with a Copy button when the popup reopens). The extension holds only the Worker URL +
+  a shared token — never your R2 credentials; the Worker (code + setup in `cloud/r2-uploader/`)
+  owns the bucket and returns a link on your custom domain. The upload fetch runs in the service
+  worker, so with host permission for the Worker's origin it isn't blocked by CORS. Redaction
+  applies before upload (the uploaded PNG is already redacted), and the link is **public** — a hint
+  reminds you to redact sensitive shots. R2's free tier (10 GB + free egress) is ample for
+  screenshots. New files: `cloud-upload.js` (+ Node tests) and `cloud/r2-uploader/`.
+
 ## 1.42.1
 
 - **Fix: "Full (stitch)" now captures inner-scroll app shells fully (e.g. 9Router).** When a page keeps
