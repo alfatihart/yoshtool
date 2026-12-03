@@ -14,6 +14,7 @@ import {
   isHostnameAllowed,
   hostMatchesDomain,
   normalizeHostname,
+  isDomainGranted,
   addDomainForHostname,
   removeDomain,
   listDomainsWithStatus,
@@ -91,6 +92,9 @@ import {
   enableEncryption,
   disableEncryption,
   unlock,
+  registrableDomain,
+  isWideScope,
+  setWideScope,
 } from "./sessions.js";
 
 // Grab UI elements
@@ -2068,6 +2072,62 @@ function sessionDomain() {
   return (sessionDomainEl.value || "").trim().toLowerCase();
 }
 
+// Full hostname of the active tab (filled on init); drives the "include all subdomains" control.
+let sessionTabHost = "";
+const sessScopeRow = document.getElementById("sess-scope-row");
+const sessScopeLabel = document.getElementById("sess-scope-label");
+const chkSessionWide = document.getElementById("chk-session-wide");
+
+// Show the "include all subdomains" control only when the tab host actually HAS a subdomain to
+// widen from (reg !== host), and reflect whether the field is currently scoped to that reg domain.
+async function renderSessionScope() {
+  if (!sessScopeRow) return;
+  const host = sessionTabHost;
+  const reg = host ? registrableDomain(host) : "";
+  if (!reg || reg === host) {
+    sessScopeRow.style.display = "none";
+    return;
+  }
+  sessScopeRow.style.display = "flex";
+  sessScopeLabel.textContent = `Include all subdomains (${reg})`;
+  chkSessionWide.checked = sessionDomain() === reg;
+}
+
+// Checking this scopes sessions to the registrable domain so cookies on sibling subdomains (e.g. a
+// backend API host) are captured and switched too. It needs the broader *.<reg> host permission,
+// so it reuses the cookie-allow flow (which opens Chrome's dialog and closes the popup).
+if (chkSessionWide) {
+  chkSessionWide.onchange = async () => {
+    const host = sessionTabHost;
+    const reg = host ? registrableDomain(host) : "";
+    if (!reg || reg === host) return;
+    if (chkSessionWide.checked) {
+      // Persist the choice BEFORE requesting permission — permissions.request closes the popup,
+      // so the next open re-reads this to default the field to the registrable domain.
+      await setWideScope(reg, true);
+      if (await isDomainGranted(reg)) {
+        sessionDomainEl.value = reg;
+        await renderSessions();
+        await renderSessionScope();
+        showStatus(`Sessions scoped to ${reg} (all subdomains).`);
+      } else {
+        const ok = await addDomainForHostname(reg); // opens Chrome's dialog; closes the popup
+        if (!ok) {
+          await setWideScope(reg, false);
+          chkSessionWide.checked = false;
+          showStatus(`Permission for ${reg} was declined.`, true);
+        }
+      }
+    } else {
+      await setWideScope(reg, false);
+      sessionDomainEl.value = host;
+      await renderSessions();
+      await renderSessionScope();
+      showStatus(`Sessions scoped back to ${host}.`);
+    }
+  };
+}
+
 // ---------- Session encryption (opt-in) ----------
 // The key derived from the master passphrase is cached for the popup's lifetime after unlock
 // and never persisted. Listing works while locked (metadata is clear text); saving, switching
@@ -2522,15 +2582,26 @@ document.getElementById("btn-session-save").onclick = async () => {
   await renderSessions();
 };
 
-sessionDomainEl.addEventListener("input", () => renderSessions());
+sessionDomainEl.addEventListener("input", () => {
+  renderSessions();
+  renderSessionScope();
+});
 
 // Fill the domain from the active tab's FULL HOSTNAME (editable), consistent with Export/Import
 // and the allowlist which also use the tab hostname — e.g. "staging-app.konsultanedu.com", not
-// the broader registrable "konsultanedu.com" which you may not have allowed.
+// the broader registrable "konsultanedu.com" which you may not have allowed. Exception: if the user
+// previously chose "include all subdomains" for this registrable domain (and the permission still
+// holds), default to the registrable domain so sibling-subdomain cookies are captured/switched.
 (async () => {
   const tab = await getActiveTab();
   const guess = hostnameOf(tab?.url || "");
-  if (guess && !sessionDomainEl.value) sessionDomainEl.value = guess;
+  sessionTabHost = guess || "";
+  const reg = guess ? registrableDomain(guess) : "";
+  if (!sessionDomainEl.value && guess) {
+    sessionDomainEl.value =
+      reg && reg !== guess && (await isWideScope(reg)) && (await isDomainGranted(reg)) ? reg : guess;
+  }
   await renderSessions();
+  await renderSessionScope();
 })();
 renderEncUi();

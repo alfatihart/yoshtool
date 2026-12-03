@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.43.0
+
+- **Fix: Login sessions now switch correctly when the auth cookie lives on a sibling subdomain
+  (frontend + backend split).** Many apps serve the frontend on one host (e.g.
+  `stg-app.example.com`) and set the real session/refresh cookie from a backend API on a *different*
+  subdomain (e.g. `stg-api.example.com`). A session scoped to the frontend hostname never captured
+  that API-host cookie, so switching swapped the frontend's cookies + storage but the backend
+  silently re-authenticated the previous account on reload — the switch looked like it did nothing
+  (you stayed on the old dashboard even after a hard reload). New opt-in **"Include all subdomains"**
+  checkbox under the Login-sessions domain field: it scopes capture/switch to the whole registrable
+  domain (`example.com`), so `chrome.cookies.getAll` matches every subdomain and the API-host cookie
+  is captured and switched too. It requests the broader `*.<domain>` cookie permission (reusing the
+  existing allow flow) and is remembered per domain; the default stays the exact hostname. Shown only
+  when the current tab actually has a subdomain to widen from.
+
 ## 1.42.1
 
 - **Fix: "Full (stitch)" now captures inner-scroll app shells fully (e.g. 9Router).** When a page keeps
