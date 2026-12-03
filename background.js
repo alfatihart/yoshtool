@@ -53,6 +53,13 @@ import { isProcedural } from "./adblock-procedural-core.js";
 import { showToastInTab } from "./toast.js";
 import { buildTranslateUrl, parseTranslateResponse } from "./translate-core.js";
 import {
+  getR2Config,
+  isR2Configured,
+  uploadEndpoint,
+  makeObjectKey,
+  parseUploadResponse,
+} from "./cloud-upload.js";
+import {
   getDevice,
   getLiveChromeMajor,
   buildMetricsOverride,
@@ -1115,6 +1122,62 @@ async function downloadImage(dataUrl, filename) {
   await chrome.downloads.download({ url: dataUrl, filename, saveAs: true });
 }
 
+// Copy TEXT (an uploaded link) to the clipboard from inside the captured tab, mirroring
+// writeImageToClipboard — the active tab regains focus after the popup closes, and clipboard
+// writes are allowed there (an offscreen/background document is never focused).
+async function writeTextToClipboard(tabId, text) {
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId },
+    args: [text],
+    func: async (t) => {
+      try {
+        window.focus();
+        const deadline = Date.now() + 3000;
+        while (!document.hasFocus() && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        await navigator.clipboard.writeText(t);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: `${err.name}: ${err.message}` };
+      }
+    },
+  });
+  if (!injection?.result?.ok) throw new Error(injection?.result?.error || "Failed to write text to clipboard");
+}
+
+// Upload a captured PNG (dataURL) to the user's R2 uploader Worker; returns the public link.
+// The extension holds only the Worker URL + shared token (no R2 credentials). The fetch runs in
+// the service worker, so with host permission for the Worker's origin it isn't subject to CORS.
+async function uploadToR2(dataUrl, mode) {
+  const cfg = await getR2Config();
+  if (!isR2Configured(cfg)) {
+    throw new Error("R2 upload isn't set up — add the Worker URL + token in Tools → Screenshot → R2 upload");
+  }
+  const blob = await (await fetch(dataUrl)).blob();
+  const key = makeObjectKey(mode);
+  let resp;
+  try {
+    resp = await fetch(uploadEndpoint(cfg.workerUrl, key), {
+      method: "POST",
+      headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "image/png" },
+      body: blob,
+    });
+  } catch (err) {
+    throw new Error("Couldn't reach the R2 Worker: " + err.message);
+  }
+  if (!resp.ok) {
+    let msg = `HTTP ${resp.status}`;
+    try {
+      const j = await resp.json();
+      if (j && j.error) msg = j.error;
+    } catch {}
+    throw new Error("Upload rejected: " + msg);
+  }
+  const json = await resp.json().catch(() => ({}));
+  return parseUploadResponse(json);
+}
+
 async function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1526,6 +1589,26 @@ async function handleCapture({ mode, output, tab, redact }) {
   }
 
   const filename = `screenshot-${mode}-${Date.now()}.png`;
+  if (output === "upload") {
+    // Upload to the user's R2 Worker and copy the returned public link. The dataUrl is already
+    // redacted here when "Redact" was on, so uploads never leak what redaction covered.
+    const link = await uploadToR2(dataUrl, mode);
+    try {
+      await chrome.windows.update(tab.windowId, { focused: true });
+      await chrome.tabs.update(tab.id, { active: true });
+    } catch {
+      /* ignore; clipboard writer polls for focus itself */
+    }
+    let copied = false;
+    try {
+      await writeTextToClipboard(tab.id, link);
+      copied = true;
+    } catch {
+      /* restricted page etc. — the link still comes back in the capture status */
+    }
+    await showToastInTab(tab.id, copied ? "Uploaded — link copied" : "Uploaded — link ready");
+    return { link };
+  }
   if (output === "file") {
     await downloadImage(dataUrl, filename);
     // The toast is shown AFTER the image is taken, so it isn't captured in the shot.
@@ -1562,7 +1645,7 @@ async function reportCaptureStatus(status) {
 
 function runCaptureWithStatus(opts) {
   handleCapture(opts)
-    .then(() => reportCaptureStatus({ ok: true, mode: opts.mode, output: opts.output }))
+    .then((res) => reportCaptureStatus({ ok: true, mode: opts.mode, output: opts.output, link: res?.link || null }))
     .catch((err) => {
       console.error("Capture failed:", err);
       reportCaptureStatus({ ok: false, mode: opts.mode, output: opts.output, error: err.message });

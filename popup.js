@@ -67,6 +67,7 @@ import {
   removeUserRule,
 } from "./allowlist.js";
 import { ruleDomain } from "./picker-core.js";
+import { getR2Config, setR2Config, isR2Configured, normR2Config } from "./cloud-upload.js";
 import { showToastInTab } from "./toast.js";
 import { normalizeColor } from "./color.js";
 import { DEVICES } from "./device-presets.js";
@@ -1027,7 +1028,7 @@ async function triggerCapture(mode) {
     showStatus("Couldn't get the active tab.", true);
     return;
   }
-  const output = chkSaveFile.checked ? "file" : "clipboard";
+  const output = chkUploadR2?.checked ? "upload" : chkSaveFile.checked ? "file" : "clipboard";
   const redact = chkRedact.checked;
   chrome.runtime.sendMessage({ type: "capture", mode, output, tab, redact });
   window.close();
@@ -1037,6 +1038,68 @@ document.getElementById("btn-capture-area").onclick = () => triggerCapture("area
 document.getElementById("btn-capture-screen").onclick = () => triggerCapture("screen");
 document.getElementById("btn-capture-full").onclick = () => triggerCapture("full");
 document.getElementById("btn-capture-stitch").onclick = () => triggerCapture("full-stitch");
+
+// ---------- R2 upload settings ----------
+const chkUploadR2 = document.getElementById("chk-upload-r2");
+const r2ConfigEl = document.getElementById("r2-config");
+const r2WorkerUrlEl = document.getElementById("r2-worker-url");
+const r2TokenEl = document.getElementById("r2-token");
+
+async function loadR2Config() {
+  const cfg = await getR2Config();
+  if (r2WorkerUrlEl) r2WorkerUrlEl.value = cfg.workerUrl || "";
+  if (r2TokenEl) r2TokenEl.value = cfg.token || "";
+}
+
+const btnR2Settings = document.getElementById("btn-r2-settings");
+if (btnR2Settings) {
+  btnR2Settings.onclick = () => {
+    if (!r2ConfigEl) return;
+    r2ConfigEl.style.display = r2ConfigEl.style.display === "none" ? "block" : "none";
+  };
+}
+
+// Ticking "Upload to R2" without a saved config opens the settings so it can be set up.
+if (chkUploadR2) {
+  chkUploadR2.onchange = async () => {
+    if (chkUploadR2.checked && !isR2Configured(await getR2Config())) {
+      if (r2ConfigEl) r2ConfigEl.style.display = "block";
+      showStatus("Set the Worker URL + token, then Save.", true);
+    }
+  };
+}
+
+const btnR2Save = document.getElementById("btn-r2-save");
+if (btnR2Save) {
+  btnR2Save.onclick = async () => {
+    const cfg = normR2Config({ workerUrl: r2WorkerUrlEl.value, token: r2TokenEl.value });
+    if (!isR2Configured(cfg)) {
+      showStatus("Enter a valid https:// Worker URL and a token.", true);
+      return;
+    }
+    let origin;
+    try {
+      origin = new URL(cfg.workerUrl).origin + "/*";
+    } catch {
+      showStatus("Worker URL is not a valid URL.", true);
+      return;
+    }
+    // Save first — chrome.permissions.request can close the popup before the code after it runs.
+    await setR2Config(cfg);
+    // The upload fetch runs in the service worker to the Worker's origin, so it needs host
+    // permission for that origin (no pendingGrant: background.onAdded ignores it).
+    const granted =
+      (await isGlobalGranted()) ||
+      (await chrome.permissions.request({ origins: [origin] }).catch(() => false));
+    if (!granted) {
+      showStatus("Settings saved, but host permission for the Worker was declined — grant it to upload.", true, true);
+      return;
+    }
+    showStatus("R2 upload settings saved.");
+  };
+}
+
+loadR2Config();
 
 // ---------- Capture status from a previous run ----------
 // Capture (screenshot) runs in background.js because this popup is closed during it.
@@ -1049,6 +1112,18 @@ async function showPendingCaptureStatus() {
   await chrome.storage.local.remove("captureStatus");
   if (Date.now() - captureStatus.at > CAPTURE_STATUS_MAX_AGE_MS) return;
 
+  if (captureStatus.output === "upload") {
+    if (captureStatus.ok && captureStatus.link) {
+      // Keep the link visible with a Copy button (the background already tried to copy it).
+      showStatus(`Uploaded: ${captureStatus.link}`, false, true, {
+        label: "Copy link",
+        onClick: () => navigator.clipboard.writeText(captureStatus.link).catch(() => {}),
+      });
+    } else {
+      showStatus(`Upload failed: ${captureStatus.error || "unknown error"}`, true, true);
+    }
+    return;
+  }
   const outputLabel = captureStatus.output === "file" ? "saved as a file" : "copied to the clipboard";
   if (captureStatus.ok) {
     showStatus(`Screenshot (${captureStatus.mode}) ${outputLabel}.`);
