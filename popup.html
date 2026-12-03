@@ -949,7 +949,7 @@
     <header class="app-header">
         <img class="logo" src="icons/icon48.png" alt="YoshTool logo" />
         <h1>YoshTool</h1>
-        <span class="tag">v1.42.1</span>
+        <span class="tag">v1.43.0</span>
         <a class="gh-link" id="gh-link" href="https://github.com/alfatihart/yoshtool" target="_blank"
             rel="noopener" title="View on GitHub">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49l-.01-1.72c-2.78.62-3.37-1.21-3.37-1.21-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.4 9.4 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9l-.01 2.82c0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"></path></svg>
@@ -1470,6 +1470,11 @@
                 <input type="text" id="session-domain" placeholder="site domain" spellcheck="false" class="mono" />
                 <button id="btn-session-save" class="btn-primary" style="flex: none; padding: 7px 12px">Save</button>
             </div>
+            <label id="sess-scope-row" class="hint" style="display: none; align-items: center; gap: 6px; margin: 6px 2px 0; cursor: pointer">
+                <input type="checkbox" id="chk-session-wide" style="flex: none; margin: 0" />
+                <span id="sess-scope-label" style="flex: 1">Include all subdomains</span>
+                <span class="info-dot" tabindex="0" role="img" aria-label="Subdomain scope help" title="Scope this site's sessions to the whole registrable domain so cookies on sibling subdomains are captured and switched too.&#10;&#10;Use this when login doesn't switch: many apps set the auth cookie on a backend/API subdomain (e.g. api.example.com) different from the frontend. A hostname-only session misses that cookie, so the server re-logs the old account on reload. Checking this asks for cookie permission on *.&lt;domain&gt;.">?</span>
+            </label>
             <p class="hint" id="session-gate" style="display: none"></p>
             <ul id="session-items" class="domain-list"></ul>
             <hr />

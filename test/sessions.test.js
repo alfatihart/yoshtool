@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registrableDomain, makeSession } from "../sessions.js";
+import { registrableDomain, makeSession, updateScopeMap } from "../sessions.js";
 
 test("registrableDomain: ordinary domains", () => {
   assert.equal(registrableDomain("www.google.com"), "google.com");
@@ -24,6 +24,24 @@ test("registrableDomain: normalization & edge cases", () => {
   assert.equal(registrableDomain("192.168.1.1"), "192.168.1.1");
   assert.equal(registrableDomain("web.id"), "web.id"); // suffix only → returned as-is
   assert.equal(registrableDomain(""), "");
+});
+
+test("updateScopeMap: toggle wide-scope flag per registrable domain", () => {
+  // add
+  let m = updateScopeMap({}, "konsultanedu.com", true);
+  assert.deepEqual(m, { "konsultanedu.com": true });
+  // add a second, keep the first (returns a fresh copy, doesn't mutate)
+  const prev = m;
+  m = updateScopeMap(m, "example.com", true);
+  assert.deepEqual(m, { "konsultanedu.com": true, "example.com": true });
+  assert.deepEqual(prev, { "konsultanedu.com": true }); // original untouched
+  // remove deletes the key entirely
+  m = updateScopeMap(m, "konsultanedu.com", false);
+  assert.deepEqual(m, { "example.com": true });
+  // normalization + guards
+  assert.deepEqual(updateScopeMap({}, "Konsultanedu.COM ", true), { "konsultanedu.com": true });
+  assert.deepEqual(updateScopeMap(null, "", true), {});
+  assert.deepEqual(updateScopeMap(undefined, "x.com", false), {});
 });
 
 test("makeSession: data shape", () => {

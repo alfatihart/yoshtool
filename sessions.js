@@ -13,6 +13,9 @@ import { encryptJSON, decryptJSON, makeEncMeta, unlockKey } from "./sessioncrypt
 export const SESSIONS_KEY = "sessions";
 export const ACTIVE_SESSION_KEY = "activeSession";
 export const ENC_META_KEY = "sessionEnc";
+// Per-registrable-domain flag: the user chose to scope this site's sessions to the WHOLE
+// registrable domain (all subdomains) instead of the exact hostname. See updateScopeMap below.
+export const SESSION_SCOPE_KEY = "sessionScopeWide";
 
 // Common two-level suffixes (compound eTLDs), including Indonesian domains. Used by
 // `registrableDomain()` to derive the eTLD+1. NOTE: the Sessions UI defaults to the tab's
@@ -44,6 +47,36 @@ export function registrableDomain(hostname) {
   const last2 = labels.slice(-2).join(".");
   if (TWO_LEVEL_SUFFIXES.has(last2)) return labels.slice(-3).join(".");
   return labels.slice(-2).join(".");
+}
+
+// --- Wide-scope preference --------------------------------------------------
+// Some SPAs keep their auth cookie on a SIBLING host (e.g. FE on app.example.com, backend API on
+// api.example.com). A session scoped to the exact FE hostname never captures the API-host cookie,
+// so switching swaps the FE cookies/storage but the backend silently re-authenticates the old
+// account on reload. Scoping to the registrable domain (example.com) makes chrome.cookies.getAll
+// match every subdomain, so the API-host cookie is captured and switched too. This is opt-in per
+// registrable domain (needs the broader *.<reg> host permission), default stays the exact host.
+
+// Pure: toggle `reg` in the scope map. Returned object is a fresh copy.
+export function updateScopeMap(map, reg, on) {
+  const out = map && typeof map === "object" ? { ...map } : {};
+  reg = String(reg || "").trim().toLowerCase();
+  if (!reg) return out;
+  if (on) out[reg] = true;
+  else delete out[reg];
+  return out;
+}
+
+async function getScopeMap() {
+  const r = await chrome.storage.local.get(SESSION_SCOPE_KEY);
+  const m = r[SESSION_SCOPE_KEY];
+  return m && typeof m === "object" ? m : {};
+}
+export async function isWideScope(reg) {
+  return (await getScopeMap())[String(reg || "").trim().toLowerCase()] === true;
+}
+export async function setWideScope(reg, on) {
+  await chrome.storage.local.set({ [SESSION_SCOPE_KEY]: updateScopeMap(await getScopeMap(), reg, on) });
 }
 
 // Normalize the storage object: { local, session, idb }.
