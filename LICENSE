@@ -1,0 +1,131 @@
+YoshTool Source-Available License v1.0
+
+Copyright (c) 2025-2026 alfatihart. All rights reserved.
+
+Official Repository: https://github.com/alfatihart/yoshtool
+
+This is a SOURCE-AVAILABLE license. It is NOT an open-source or Free Software
+license: it does not grant the freedoms of OSI-approved or FSF licenses. The
+source is published so people can read it and use the published tool, not so it
+can be copied, forked into separate products, rebranded, commercialized, or fed
+to machines. All rights not expressly granted below are reserved by the Author.
+
+
+1. DEFINITIONS
+
+"Software" means the contents of the Official Repository that were authored by the
+Author, EXCLUDING the Third-Party Components described in Section 7.
+
+"Author" means the copyright holder named above.
+
+"You" means any individual or entity exercising rights under this License.
+
+"Official Repository" means the repository at the URL above and any fork of it
+created by the Author.
+
+"Contribution" means any change You submit back to the Official Repository (for
+example, through a GitHub pull request).
+
+"AI Agent" means any automated or machine-learning system, model, bot, crawler,
+scraper, or agent, including tools that generate, copy, or transform code on a
+person's behalf.
+
+
+2. GRANT OF RIGHTS
+
+Subject to full compliance with this License, the Author grants You a worldwide,
+royalty-free, non-exclusive, non-transferable, revocable permission to:
+
+  (a) view and read the source code of the Software in the Official Repository; and
+  (b) use the published Software (for example, load the unpacked extension in your
+      own browser) for your own personal, non-commercial purposes.
+
+This permission does not include any right to redistribute, publish, or sublicense
+the Software, and no other rights are granted.
+
+
+3. MODIFICATION ONLY VIA CONTRIBUTION
+
+You may modify the Software ONLY to prepare a Contribution, and ONLY within a fork
+of the Official Repository created through GitHub's own fork mechanism. You may use
+such a modification solely to submit that Contribution back to the Official
+Repository. You may NOT distribute, publish, deploy, host, or otherwise make
+available any modified version of the Software outside the Official Repository.
+
+By submitting a Contribution, You license it to the Author under this License and
+grant the Author a perpetual, irrevocable, worldwide, royalty-free right to use,
+modify, relicense, and distribute it as part of the Software.
+
+
+4. NO REDISTRIBUTION OR REPLICATION
+
+You may NOT, in whole or in substantial part:
+
+  (a) copy, clone, mirror, re-host, re-upload, or otherwise redistribute the
+      Software;
+  (b) publish the Software, or any work derived from it, under any name, author,
+      account, store listing, or branding other than the Author's -- no rebranding,
+      no passing it off as your own, and no re-publishing it as a competing,
+      replacement, or "overwriting" project; or
+  (c) use an AI Agent to clone, reproduce, scrape, ingest, transform, or re-emit
+      the Software, or to train, fine-tune, or ground any model or dataset on it.
+
+
+5. NO COMMERCIAL USE
+
+You may not use the Software, in whole or in part, for commercial advantage or
+monetary compensation, and may not sell, license, sublicense, rent, or offer the
+Software (or any service based on it) for a fee, without the Author's prior written
+permission.
+
+
+6. NOTICES
+
+You must preserve all copyright, license, and attribution notices in the Software,
+and must not misrepresent its origin or authorship.
+
+
+7. THIRD-PARTY COMPONENTS
+
+The Software is distributed alongside third-party material that is NOT covered by
+this License and remains under its own license, including at least:
+
+  - tech-data/ -- "webappanalyzer" fingerprint data, under GPL-3.0
+    (see tech-data/LICENSE and tech-data/NOTICE.md); and
+  - rule_resources/redirects/ -- ad/tracker redirect resources derived from
+    upstream filter-list projects (e.g. uBlock Origin / AdGuard) under their own
+    licenses (e.g. GPL-3.0).
+
+Nothing in this License limits -- and nothing in this License grants more than --
+the rights You have in those components under their respective licenses. For those
+components, their licenses govern and prevail over this License.
+
+
+8. RESERVATION OF RIGHTS
+
+All rights not expressly granted in this License are reserved by the Author. No
+rights are granted by implication, estoppel, or otherwise. Making the Official
+Repository publicly viewable (including GitHub's built-in forking feature) does not
+expand the rights granted here.
+
+
+9. TERMINATION
+
+Any breach of this License automatically and immediately terminates the rights
+granted to You under Section 2. On termination, You must stop using the Software
+and destroy the copies in your possession (except Contributions already submitted
+to the Official Repository).
+
+
+10. NO WARRANTY; LIMITATION OF LIABILITY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR
+OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+
+To request permissions beyond this License (including commercial use or a separate
+license), contact the Author through the Official Repository.

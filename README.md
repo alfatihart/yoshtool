@@ -458,3 +458,21 @@ node --test ./test/*.test.js
   whitelisted or the site is disabled). The default whitelist (OAuth/payment) reduces friction.
   v1 omits the original extension's countdown/auto-action, URL rules, and advanced iframe
   protection.
+
+## License
+
+**YoshTool is source-available, not open source.** See [`LICENSE`](LICENSE)
+(YoshTool Source-Available License v1.0).
+
+In short — you may **read** the source and **use** the published extension for your
+own **personal, non-commercial** purposes. You may **not** copy, clone, mirror,
+redistribute, rebrand, re-publish, or commercialize it, and you may **not** use an
+AI agent to replicate it or train on it. The **only** way to change it is a
+**contribution (pull request) back to the official repository**
+(<https://github.com/alfatihart/yoshtool>) — modified versions may not be
+distributed outside it. All rights not granted in the license are reserved.
+
+**Third-party components keep their own licenses** and are *not* covered by the
+above: the `tech-data/` fingerprint dataset (GPL-3.0) and the
+`rule_resources/redirects/` ad/tracker resources (upstream filter-list projects,
+e.g. GPL-3.0). For those files, their own licenses govern.
