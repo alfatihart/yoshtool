@@ -27,15 +27,55 @@
         background: radial-gradient(1200px 600px at 50% -10%, #1a2029, var(--bg)); padding: 24px; }
       /* The device is laid out at its real CSS px, then scaled as a whole to fit the stage. */
       #scaler { transform-origin: center center; }
-      .device { background: var(--bezel); border-radius: 44px; padding: 14px;
-        box-shadow: 0 0 0 2px #23262c, 0 30px 80px rgba(0,0,0,.6); position: relative; }
-      .device.tablet { border-radius: 26px; padding: 18px; }
-      .notch { position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
-        width: 120px; height: 24px; background: #000; border-radius: 0 0 16px 16px; z-index: 2; }
-      .device.tablet .notch { display: none; }
-      .screen { background: #fff; border-radius: 30px; overflow: hidden; display: block; }
-      .device.tablet .screen { border-radius: 10px; }
+
+      /* ---- Device frame (pure CSS, no image skins) ---- */
+      .device { position: relative; padding: 12px; border-radius: 54px;
+        background: linear-gradient(145deg, #2d323b, #0a0b0e 42%, #0a0b0e 58%, #2d323b);
+        box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #3a3f47, 0 40px 90px rgba(0,0,0,.6); }
+      .screen { position: relative; background: #fff; border-radius: 42px; overflow: hidden; display: block; }
       .screen iframe { border: 0; display: block; background: #fff; }
+
+      /* side buttons (phones only) */
+      .btn-power, .btn-vol, .btn-vol2 { position: absolute; background: #16181c; border-radius: 3px;
+        z-index: 1; box-shadow: inset 0 0 0 1px #2c3038; }
+      .btn-power { right: -4px; top: 24%; width: 4px; height: 9%; }
+      .btn-vol { left: -4px; top: 21%; width: 4px; height: 6%; }
+      .btn-vol2 { left: -4px; top: 30%; width: 4px; height: 6%; }
+      .frame-tablet .btn-power, .frame-tablet .btn-vol, .frame-tablet .btn-vol2 { display: none; }
+
+      /* decorations — hidden by default, shown per frame kind */
+      .island, .notch, .cam-dot, .home-btn, .top-speaker, .top-cam {
+        display: none; position: absolute; z-index: 3; pointer-events: none; }
+      .home-indicator { display: none; position: absolute; z-index: 3; pointer-events: none;
+        bottom: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.4); border-radius: 999px; }
+      .island { background: #000; border-radius: 999px; }
+      .notch { background: #000; }
+      .cam-dot { background: #06070a; border-radius: 999px; box-shadow: 0 0 0 1px #1b1b1f, inset 0 0 2px #2a3340; }
+
+      /* Dynamic Island (15 Pro) */
+      .frame-island .island { display: block; top: 22px; left: 50%; transform: translateX(-50%); width: 86px; height: 26px; }
+      .frame-island .home-indicator { display: block; width: 36%; height: 5px; }
+      /* Notch (13/14) */
+      .frame-notch .notch { display: block; top: 12px; left: 50%; transform: translateX(-50%); width: 148px; height: 25px; border-radius: 0 0 18px 18px; }
+      .frame-notch .home-indicator { display: block; width: 36%; height: 5px; }
+      /* Punch-hole (Android) */
+      .frame-punchhole .cam-dot { display: block; top: 16px; left: 50%; transform: translateX(-50%); width: 11px; height: 11px; }
+      .frame-punchhole .home-indicator { display: block; width: 34%; height: 5px; }
+      /* Home-button phone (iPhone SE) — thick top/bottom chin, squarer */
+      .device.frame-chin { border-radius: 28px; padding: 60px 12px; }
+      .frame-chin .screen { border-radius: 4px; }
+      .frame-chin .home-btn { display: block; bottom: 13px; left: 50%; transform: translateX(-50%);
+        width: 36px; height: 36px; border-radius: 999px; background: #0b0c0f; box-shadow: inset 0 0 0 2px #2d313a; }
+      .frame-chin .top-speaker { display: block; top: 30px; left: 50%; transform: translateX(-50%);
+        width: 46px; height: 5px; border-radius: 999px; background: #17191d; }
+      .frame-chin .top-cam { display: block; top: 26px; left: calc(50% - 44px); width: 9px; height: 9px;
+        border-radius: 999px; background: #06070a; box-shadow: inset 0 0 2px #333; }
+      /* Tablet — uniform bezel, modest radius, top camera dot */
+      .device.frame-tablet { border-radius: 26px; padding: 22px; }
+      .frame-tablet .screen { border-radius: 8px; }
+      .frame-tablet .cam-dot { display: block; top: 9px; left: 50%; transform: translateX(-50%); width: 8px; height: 8px; }
+      /* Flat (foldable / other) */
+      .frame-flat .screen { border-radius: 34px; }
       #gate { position: absolute; inset: 52px 0 0 0; display: none; place-items: center; text-align: center; padding: 24px; }
       #gate.show { display: grid; }
       #gate .card { max-width: 440px; background: var(--panel); border: 1px solid var(--line);
@@ -75,9 +115,18 @@
 
     <div id="stage">
       <div id="scaler">
-        <div id="device-shell" class="device">
+        <div id="device-shell" class="device frame-notch">
+          <span class="btn-vol"></span><span class="btn-vol2"></span><span class="btn-power"></span>
+          <div class="island"></div>
           <div class="notch"></div>
-          <div class="screen"><iframe id="frame" title="Framed page"></iframe></div>
+          <div class="cam-dot"></div>
+          <div class="top-speaker"></div>
+          <div class="top-cam"></div>
+          <div class="home-btn"></div>
+          <div class="screen">
+            <iframe id="frame" title="Framed page"></iframe>
+            <div class="home-indicator"></div>
+          </div>
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ import {
   encodeFrameName,
   decodeFrameName,
   fitScale,
+  frameStyleFor,
   sanitizeTargetUrl,
   CLIENT_HINT_HEADERS,
   FRAME_DNR_STRIP_ID,
@@ -71,6 +72,19 @@ test("fitScale: fits within bounds, never upscales past max", () => {
   assert.equal(fitScale(390, 844, 390, 422), 0.5); // height-limited
   assert.equal(fitScale(100, 100, 1000, 1000, 1), 1); // capped at max=1 (no upscale)
   assert.equal(fitScale(0, 0, 10, 10), 1); // guard
+});
+
+test("frameStyleFor: bezel kind per device", () => {
+  assert.equal(frameStyleFor({ id: "iphone-se", os: "ios", group: "phone" }), "chin");
+  assert.equal(frameStyleFor({ id: "iphone-13", os: "ios", group: "phone" }), "notch");
+  assert.equal(frameStyleFor({ id: "iphone-15-pro", os: "ios", group: "phone" }), "island");
+  assert.equal(frameStyleFor({ id: "iphone-15-pro-max", os: "ios", group: "phone" }), "island");
+  assert.equal(frameStyleFor({ id: "pixel-7", os: "android", group: "phone" }), "punchhole");
+  assert.equal(frameStyleFor({ id: "galaxy-s23", os: "android", group: "phone" }), "punchhole");
+  assert.equal(frameStyleFor({ id: "surface-duo", os: "android", group: "phone" }), "flat");
+  assert.equal(frameStyleFor({ id: "ipad-air", os: "ios", group: "tablet" }), "tablet");
+  assert.equal(frameStyleFor({ id: "galaxy-tab-s9", os: "android", group: "tablet" }), "tablet");
+  assert.equal(frameStyleFor({}), "flat");
 });
 
 test("sanitizeTargetUrl: only http(s)", () => {
