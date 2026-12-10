@@ -8,6 +8,7 @@ import {
   buildSpoofPayload,
   encodeFrameName,
   fitScale,
+  frameStyleFor,
   sanitizeTargetUrl,
 } from "./device-frame-core.js";
 
@@ -65,7 +66,7 @@ function layout() {
   const h = landscape ? d.width : d.height;
   frameEl.style.width = w + "px";
   frameEl.style.height = h + "px";
-  shell.classList.toggle("tablet", d.group === "tablet");
+  shell.className = "device frame-" + frameStyleFor(d);
   // Reset the scale so we measure the shell's NATURAL (unscaled) size, then scale to fit.
   scaler.style.transform = "scale(1)";
   requestAnimationFrame(() => {

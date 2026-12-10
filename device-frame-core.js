@@ -94,6 +94,24 @@ export function decodeFrameName(name) {
   }
 }
 
+// Pick the decorative bezel style for a device (pure; the CSS in frame.html draws each kind).
+// "island" (Dynamic Island), "notch", "punchhole", "chin" (home button), "tablet", or "flat".
+export function frameStyleFor(device) {
+  const d = device || {};
+  if (d.group === "tablet") return "tablet";
+  const id = String(d.id || "");
+  if (d.os === "ios") {
+    if (/(^|-)se(-|$)/.test(id)) return "chin"; // iPhone SE (home button, no notch)
+    if (/pro/.test(id)) return "island"; // 15 Pro / Pro Max (Dynamic Island)
+    return "notch"; // iPhone 13/14
+  }
+  if (d.os === "android") {
+    if (/duo|fold|surface/.test(id)) return "flat"; // dual-screen / foldable
+    return "punchhole";
+  }
+  return "flat";
+}
+
 // Scale so a device of devW×devH CSS px fits within availW×availH, never upscaling past `max`.
 export function fitScale(devW, devH, availW, availH, max = 1) {
   if (!devW || !devH || !availW || !availH) return max;

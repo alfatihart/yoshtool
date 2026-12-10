@@ -4,7 +4,9 @@
 
 - **New: "Frame view" — a live device-frame simulator (iframe + phone bezel), separate from Device
   mode.** Tools → Device mode → **⤢ Frame view**: the active page opens in a new tab inside a
-  device-sized `<iframe>` wrapped in a centered phone bezel (like Phone/Mobile Simulator extensions).
+  device-sized `<iframe>` wrapped in a centered, realistic **phone bezel drawn in pure CSS** (no image
+  skins) — the frame style adapts per device: Dynamic Island (15 Pro), notch (13/14), home button +
+  speaker (SE), Android punch-hole, or a uniform tablet frame, with side buttons and a home indicator.
   Pick any of the 14 device presets, rotate, or type a URL. Unlike CDP **Device mode** (which emulates
   the real tab, keeps logins, shows the debugger bar, no bezel), Frame view gives the decorative
   centered frame but works by loading the site in a frame. To allow that, background installs **scoped
