@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.45.0
+
+- **New: "Frame view" — a live device-frame simulator (iframe + phone bezel), separate from Device
+  mode.** Tools → Device mode → **⤢ Frame view**: the active page opens in a new tab inside a
+  device-sized `<iframe>` wrapped in a centered phone bezel (like Phone/Mobile Simulator extensions).
+  Pick any of the 14 device presets, rotate, or type a URL. Unlike CDP **Device mode** (which emulates
+  the real tab, keeps logins, shows the debugger bar, no bezel), Frame view gives the decorative
+  centered frame but works by loading the site in a frame. To allow that, background installs **scoped
+  session DNR rules** that strip `X-Frame-Options`/CSP and set the device user-agent **only on
+  sub-frames this extension initiates** (`initiatorDomains`), plus a MAIN-world spoofer
+  (`device-frame-spoofer.js`) that is inert everywhere except our frame (gated by a `window.name`
+  payload) and overrides `navigator`/`screen`/`devicePixelRatio`/`frameElement`. Needs the all-sites
+  grant; rules + spoofer are torn down when the last Frame view tab closes. **Caveats (shown in the
+  UI):** it weakens clickjacking protection for framed pages, DPR/pointer-media are only faked, and
+  many logged-in apps (OAuth, service workers, strict SPAs) may not work framed — use CDP Device mode
+  for those. New files: `device-frame-core.js` (+ tests), `device-frame-spoofer.js`, `frame.html`,
+  `frame.js`.
+
 ## 1.43.0
 
 - **Fix: Login sessions now switch correctly when the auth cookie lives on a sibling subdomain

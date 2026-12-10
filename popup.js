@@ -1763,6 +1763,31 @@ document.getElementById("btn-edit-page").onclick = async () => {
   function toggleCustom() {
     customRow.style.display = sel.value === "custom" ? "" : "none";
   }
+
+  // "Frame view" — opens the iframe/bezel simulator (frame.html) in a new tab for the active tab's
+  // URL + the selected device (falls back to the first phone when "Off"/"Custom" is selected).
+  const btnFrameView = document.getElementById("btn-frame-view");
+  if (btnFrameView) {
+    btnFrameView.onclick = async () => {
+      let device = sel.value;
+      if (device === "off" || device === "custom" || !device) {
+        const phone = DEVICES.find((d) => d.group === "phone" && d.mobile) || DEVICES[0];
+        device = phone ? phone.id : "";
+      }
+      const tab = await getActiveTab();
+      let url = "";
+      try {
+        const u = new URL(tab?.url || "");
+        if (u.protocol === "http:" || u.protocol === "https:") url = u.href;
+      } catch {}
+      const q = new URLSearchParams();
+      if (device) q.set("device", device);
+      if (url) q.set("url", url);
+      const dest = chrome.runtime.getURL("frame.html") + (q.toString() ? "?" + q.toString() : "");
+      chrome.tabs.create({ url: dest });
+      window.close();
+    };
+  }
   function buildState() {
     if (sel.value === "custom") {
       return {

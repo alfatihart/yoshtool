@@ -53,6 +53,13 @@ import { isProcedural } from "./adblock-procedural-core.js";
 import { showToastInTab } from "./toast.js";
 import { buildTranslateUrl, parseTranslateResponse } from "./translate-core.js";
 import {
+  FRAME_SPOOFER_ID,
+  FRAME_DNR_STRIP_ID,
+  FRAME_DNR_UA_ID,
+  buildFrameDnrRules,
+  buildFrameUaRule,
+} from "./device-frame-core.js";
+import {
   getDevice,
   getLiveChromeMajor,
   buildMetricsOverride,
@@ -1589,6 +1596,79 @@ async function runEyedropper(tab) {
   }
 }
 
+// ---------- Frame view (live iframe device simulator) ----------
+// Separate from CDP "Device mode": frame.html loads a site inside a device-sized iframe. To let
+// arbitrary sites be framed + render mobile, we (a) add scoped session DNR rules that strip
+// X-Frame-Options/CSP and set the device UA ONLY on sub_frames our extension initiates, and (b)
+// register the MAIN-world spoofer (inert unless a frame carries our window.name payload). Both are
+// torn down when the last Frame view tab closes. Needs the global *://*/* host grant.
+
+async function registerFrameSpoofer() {
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [FRAME_SPOOFER_ID] }).catch(() => []);
+  if (existing.some((s) => s.id === FRAME_SPOOFER_ID)) return;
+  await chrome.scripting.registerContentScripts([
+    {
+      id: FRAME_SPOOFER_ID,
+      js: ["device-frame-spoofer.js"],
+      world: "MAIN",
+      matches: ["*://*/*"],
+      allFrames: true,
+      matchOriginAsFallback: true,
+      runAt: "document_start",
+      persistAcrossSessions: false,
+    },
+  ]);
+}
+
+async function startFrameView(ua) {
+  if (!(await isGlobalGranted())) {
+    return { ok: false, error: "All-sites access is required to load sites in a frame." };
+  }
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [FRAME_DNR_STRIP_ID, FRAME_DNR_UA_ID],
+      addRules: buildFrameDnrRules(chrome.runtime.id, ua || ""),
+    });
+    await registerFrameSpoofer();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: "Couldn't start Frame view: " + err.message };
+  }
+}
+
+async function setFrameUa(ua) {
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [FRAME_DNR_UA_ID],
+      addRules: [buildFrameUaRule(chrome.runtime.id, ua || "")],
+    });
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+async function teardownFrameView() {
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [FRAME_DNR_STRIP_ID, FRAME_DNR_UA_ID] });
+  } catch (e) {}
+  try {
+    const reg = await chrome.scripting.getRegisteredContentScripts({ ids: [FRAME_SPOOFER_ID] }).catch(() => []);
+    if (reg.some((s) => s.id === FRAME_SPOOFER_ID)) {
+      await chrome.scripting.unregisterContentScripts({ ids: [FRAME_SPOOFER_ID] });
+    }
+  } catch (e) {}
+}
+
+// Keep rules/spoofer alive only while a frame.html tab exists; tear down when the last one closes.
+async function syncFrameView() {
+  const base = chrome.runtime.getURL("frame.html");
+  const tabs = await chrome.tabs.query({}).catch(() => []);
+  const anyOpen = tabs.some((t) => typeof t.url === "string" && t.url.startsWith(base));
+  if (!anyOpen) await teardownFrameView();
+}
+
+chrome.tabs.onRemoved.addListener(() => { syncFrameView(); });
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "capture") {
     runCaptureWithStatus(message);
@@ -1596,6 +1676,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "eyedropper") {
     runEyedropper(message.tab);
+    return false;
+  }
+  if (message?.type === "frame-view:start") {
+    startFrameView(message.ua).then((r) => { try { sendResponse(r); } catch (e) {} });
+    return true; // async
+  }
+  if (message?.type === "frame-view:ua") {
+    setFrameUa(message.ua).then(() => { try { sendResponse({ ok: true }); } catch (e) {} });
+    return true; // async
+  }
+  if (message?.type === "frame-view:stop") {
+    syncFrameView();
     return false;
   }
   if (message?.cmd && String(message.cmd).startsWith("pb-")) {
