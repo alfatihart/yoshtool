@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YoshTool — Frame view</title>
+    <style>
+      :root {
+        --bg: #0f1216; --panel: #171b21; --line: #2a313b; --fg: #e6e9ee; --muted: #9aa4b2;
+        --accent: #3b82f6; --bezel: #0a0a0c; --danger: #ef4444;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+        font: 13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+      #bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: var(--panel);
+        border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+      #bar select, #bar input, #bar button { font: inherit; color: var(--fg); background: #0e1217;
+        border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+      #bar button { cursor: pointer; }
+      #bar button:hover { border-color: var(--accent); }
+      #url { flex: 1; min-width: 160px; }
+      .spacer { flex: 1; }
+      .btn-accent { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
+      .btn-danger { color: var(--danger) !important; }
+      #meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+      #stage { position: absolute; inset: 52px 0 0 0; overflow: auto; display: grid; place-items: center;
+        background: radial-gradient(1200px 600px at 50% -10%, #1a2029, var(--bg)); padding: 24px; }
+      /* The device is laid out at its real CSS px, then scaled as a whole to fit the stage. */
+      #scaler { transform-origin: center center; }
+      .device { background: var(--bezel); border-radius: 44px; padding: 14px;
+        box-shadow: 0 0 0 2px #23262c, 0 30px 80px rgba(0,0,0,.6); position: relative; }
+      .device.tablet { border-radius: 26px; padding: 18px; }
+      .notch { position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+        width: 120px; height: 24px; background: #000; border-radius: 0 0 16px 16px; z-index: 2; }
+      .device.tablet .notch { display: none; }
+      .screen { background: #fff; border-radius: 30px; overflow: hidden; display: block; }
+      .device.tablet .screen { border-radius: 10px; }
+      .screen iframe { border: 0; display: block; background: #fff; }
+      #gate { position: absolute; inset: 52px 0 0 0; display: none; place-items: center; text-align: center; padding: 24px; }
+      #gate.show { display: grid; }
+      #gate .card { max-width: 440px; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 12px; padding: 20px 22px; }
+      #gate h2 { margin: 0 0 8px; font-size: 16px; }
+      #gate p { color: var(--muted); margin: 0 0 14px; }
+      #warn { color: var(--muted); font-size: 11.5px; }
+      .pill { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <select id="device" title="Device preset"></select>
+      <button id="rotate" title="Rotate (swap width/height)">⤢ Rotate</button>
+      <input id="url" type="text" placeholder="https://… URL to load" spellcheck="false" />
+      <button id="go" class="btn-accent">Go</button>
+      <button id="reload" title="Reload the framed page">↻</button>
+      <span class="spacer"></span>
+      <span id="meta" class="pill"></span>
+    </div>
+
+    <div id="gate">
+      <div class="card">
+        <h2>Allow all-sites access</h2>
+        <p>
+          Frame view loads sites inside a device-sized frame. To do that it needs permission to read
+          &amp; modify page requests on all sites (to strip the <code>X-Frame-Options</code>/CSP that
+          normally block framing, and to send a mobile user-agent).
+        </p>
+        <button id="grant" class="btn-accent">Allow all-sites access</button>
+        <p id="warn" style="margin-top: 14px">
+          This weakens clickjacking protection for pages opened in the frame, and many logged-in apps
+          (OAuth, service workers, strict SPAs) may not work framed — use CDP “Device mode” for those.
+        </p>
+      </div>
+    </div>
+
+    <div id="stage">
+      <div id="scaler">
+        <div id="device-shell" class="device">
+          <div class="notch"></div>
+          <div class="screen"><iframe id="frame" title="Framed page"></iframe></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="frame.js"></script>
+  </body>
+</html>
