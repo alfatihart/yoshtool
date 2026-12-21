@@ -7,6 +7,27 @@
 // application-layer RTT (TCP+TLS+HTTP round-trip), which reads HIGHER than cmd `ping` and only works
 // against hosts that answer on HTTPS. It's good for RELATIVE/trend latency, not for matching `ping`.
 
+// Shared ping configuration (storage.local). One target + mode drives ALL ping surfaces (the Ping
+// tool, the rail chip, the overview row) so enabling "live ping" never silently hammers the current
+// site. Default target is a neutral host (8.8.8.8) rather than the page you're on — important when
+// the page is a traffic-sensitive Cloudflare Worker/Pages app of your own.
+export const DEFAULT_PING_TARGET = "8.8.8.8";
+export const PING_TARGET_KEY = "pingTarget";
+export const PING_MODE_KEY = "pingMode"; // "fixed" (ping the target) | "page" (ping the current tab)
+export const PING_MODES = ["fixed", "page"];
+
+export function normalizePingMode(mode) {
+  return mode === "page" ? "page" : "fixed";
+}
+
+// Resolve the URL to ping from the mode + configured target + the active tab URL.
+// mode "page" → the current tab's origin; "fixed" → the target (default 8.8.8.8). May return null
+// (e.g. mode "page" with no usable tab URL).
+export function resolvePingUrl(mode, target, tabUrl) {
+  if (normalizePingMode(mode) === "page") return normalizeTarget("", tabUrl);
+  return normalizeTarget(target, null) || normalizeTarget(DEFAULT_PING_TARGET, null);
+}
+
 // Normalize a user target ("8.8.8.8", "google.com", "https://x.com/path") → an https origin URL to
 // ping, falling back to the current tab's URL. Returns null if nothing usable.
 export function normalizeTarget(input, fallbackUrl) {

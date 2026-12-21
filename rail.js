@@ -19,10 +19,10 @@
   const contextAlive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch (e) { return false; } };
 
   // ---- state (persisted in chrome.storage.local) ----
-  let st = { railOpen: false, railSide: "right", railTop: 0.5, railDisabledHosts: [], railPing: false };
+  let st = { railOpen: false, railSide: "right", railTop: 0.5, railDisabledHosts: [], railPing: false, pingMode: "fixed" };
   let mounted = false;
   let hostEl = null, root = null, wrap = null, panel = null, handleEl = null;
-  let chipEl = null, pvalEl = null, pdotEl = null, pingTimer = 0, lastRtt = null;
+  let chipEl = null, pvalEl = null, pdotEl = null, pingTimer = 0, lastRtt = null, lastProbeUrl = null;
   let ovEl = null, ovBtnEl = null, ovOpen = false, ovLiveTimer = 0, lcpObs = null, clsObs = null, lcpMs = null, clsVal = 0;
   let railTickListener = null; // background push of each ping sample (instant chip/overview sync)
   let dragging = false, moved = false, dragDX = 0, dragStartY = 0, dragStartClientY = 0;
@@ -144,6 +144,25 @@
         .finally(() => clearTimeout(to));
     });
   }
+  // Fixed-mode probe: ask the background to ping the shared neutral target (default 8.8.8.8) and
+  // return its RTT. This keeps traffic OFF the current page (important for your own Cloudflare
+  // Pages/Workers) — the page is only pinged in "page" mode (pingOnce below).
+  function probeFixed() {
+    return new Promise((resolve) => {
+      if (!contextAlive()) { resolve(null); return; }
+      try {
+        chrome.runtime.sendMessage({ cmd: "ping-probe" }, (r) => {
+          void chrome.runtime.lastError;
+          if (r && r.url) lastProbeUrl = r.url;
+          resolve(r && typeof r.rtt === "number" ? r.rtt : null);
+        });
+      } catch (e) { resolve(null); }
+    });
+  }
+  // Ping per the shared mode: "page" self-pings this origin; "fixed" probes the neutral target.
+  function selfOrProbe() {
+    return st.pingMode === "page" ? pingOnce() : probeFixed();
+  }
   function paintChip(rtt) {
     lastRtt = rtt;
     if (!pvalEl || !pdotEl) return;
@@ -175,7 +194,7 @@
       paintChip(lastOf(st.buf));
       delay = 1000;
     } else {
-      paintChip(await pingOnce());
+      paintChip(await selfOrProbe());
       delay = 3000;
     }
     if (pingRunning) pingTimer = setTimeout(pingTick, delay);
@@ -321,10 +340,15 @@
           vEl.style.color = vcolor(last, 100, 300);
           if (rowEl) rowEl.title = "Live ping from the Ping (latency) tool to " + host + " — not this page.";
         } else {
-          kEl.textContent = "ping · this site";
+          const page = st.pingMode === "page";
+          let host = "this site";
+          if (!page) { try { host = new URL(lastProbeUrl).host; } catch (e) { host = "target"; } }
+          kEl.textContent = "ping · " + host;
           vEl.textContent = fmtMs(lastRtt);
           vEl.style.color = vcolor(lastRtt, 100, 300);
-          if (rowEl) rowEl.title = "HTTP round-trip to THIS page's origin, measured by the rail. If the Ping (latency) tool is running, this switches to that host instead.";
+          if (rowEl) rowEl.title = page
+            ? "HTTP round-trip to THIS page's origin (ping mode: This tab)."
+            : "HTTP round-trip to the neutral ping target (" + host + ") — not this page. Change in the Ping tool.";
         }
       });
     } catch (e) {}
@@ -348,9 +372,9 @@
     clearInterval(ovLiveTimer);
     ovLiveTimer = setInterval(refreshOverviewPing, 1000); // keep the ping row live while open
     document.addEventListener("keydown", onOvKey, true);
-    // If the ping chip isn't running, kick a single same-origin ping so the Network row isn't "—".
+    // If the ping chip isn't running, kick a single ping (per shared mode) so the Network row isn't "—".
     if (!pingRunning && lastRtt == null) {
-      try { pingOnce().then((rtt) => { lastRtt = rtt; if (ovOpen) refreshOverviewPing(); }); } catch (e) {}
+      try { selfOrProbe().then((rtt) => { lastRtt = rtt; if (ovOpen) refreshOverviewPing(); }); } catch (e) {}
     }
   }
   function closeOverview() {
@@ -552,13 +576,14 @@
   }
 
   try {
-    chrome.storage.local.get(["railOpen", "railSide", "railTop", "railDisabledHosts", "railPing"], (r) => {
+    chrome.storage.local.get(["railOpen", "railSide", "railTop", "railDisabledHosts", "railPing", "pingMode"], (r) => {
       if (r) {
         if (typeof r.railOpen === "boolean") st.railOpen = r.railOpen;
         if (r.railSide === "left" || r.railSide === "right") st.railSide = r.railSide;
         if (typeof r.railTop === "number") st.railTop = r.railTop;
         if (Array.isArray(r.railDisabledHosts)) st.railDisabledHosts = r.railDisabledHosts;
         if (typeof r.railPing === "boolean") st.railPing = r.railPing;
+        st.pingMode = r.pingMode === "page" ? "page" : "fixed";
       }
       refresh();
     });
@@ -572,6 +597,10 @@
       if (changes.railPing && typeof changes.railPing.newValue === "boolean") {
         st.railPing = changes.railPing.newValue;
         if (mounted) { if (st.railPing) startPingLoop(); else stopPingLoop(); }
+      }
+      if (changes.pingMode) {
+        st.pingMode = changes.pingMode.newValue === "page" ? "page" : "fixed";
+        lastRtt = null; // next tick re-measures per the new mode
       }
     });
     // Instant push from the background ping engine (only the active tab gets it, only while the Ping

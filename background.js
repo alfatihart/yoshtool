@@ -46,7 +46,16 @@ import { ADBLOCK_SCRIPTLETS_KEY } from "./adblock-scriptlets-core.js";
 import { USER_COSMETICS_KEY } from "./picker-core.js";
 import { bestPopupUrl, isOpenableUrl } from "./popblock-core.js";
 import { resolvePerfProfile, buildWaterfall, pickFilmstrip, computeInsights, monitorDerive } from "./perf-core.js";
-import { pingBadgeText, pingBadgeColor, PING_BADGE_BG } from "./ping-core.js";
+import {
+  pingBadgeText,
+  pingBadgeColor,
+  PING_BADGE_BG,
+  resolvePingUrl,
+  normalizePingMode,
+  DEFAULT_PING_TARGET,
+  PING_TARGET_KEY,
+  PING_MODE_KEY,
+} from "./ping-core.js";
 import { STATS_KEY, emptyStats, dayKey, rollDay, addDelta } from "./stats-core.js";
 import { selectorsForHost } from "./adblock-cosmetic-core.js";
 import { isProcedural } from "./adblock-procedural-core.js";
@@ -2633,6 +2642,23 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 chrome.tabs.onActivated.addListener(() => { if (pingOwnsBadge()) applyPingBadge(); });
 
+// Shared ping target/mode (storage.local), used by the one-off `ping-probe` the rail/overview call in
+// "fixed" mode so they never self-ping the current page. Default: neutral host, fixed mode.
+let pingCfgTarget = DEFAULT_PING_TARGET;
+let pingCfgMode = "fixed";
+chrome.storage.local.get([PING_TARGET_KEY, PING_MODE_KEY]).then((r) => {
+  if (r && typeof r[PING_TARGET_KEY] === "string" && r[PING_TARGET_KEY].trim()) pingCfgTarget = r[PING_TARGET_KEY].trim();
+  pingCfgMode = normalizePingMode(r && r[PING_MODE_KEY]);
+}).catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes[PING_TARGET_KEY]) {
+    const v = changes[PING_TARGET_KEY].newValue;
+    pingCfgTarget = typeof v === "string" && v.trim() ? v.trim() : DEFAULT_PING_TARGET;
+  }
+  if (changes[PING_MODE_KEY]) pingCfgMode = normalizePingMode(changes[PING_MODE_KEY].newValue);
+});
+
 function pingOnce(url) {
   return new Promise((resolve) => {
     const ctrl = new AbortController();
@@ -2731,6 +2757,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.cmd === "ping-state") {
     try { sendResponse({ active: pingActive, url: pingUrl, buf: pingBuf }); } catch (e) {}
     return false;
+  }
+  if (message?.cmd === "ping-probe") {
+    // One-off probe of the shared FIXED target (default 8.8.8.8), run in the SW (no page CSP, and the
+    // traffic goes to the neutral host, not the current page). Used by the rail chip / overview in
+    // "fixed" mode so enabling the live chip doesn't hit a traffic-sensitive page.
+    const url = resolvePingUrl("fixed", pingCfgTarget);
+    if (!url) { try { sendResponse({ rtt: null }); } catch (e) {} return false; }
+    pingOnce(url).then((rtt) => { try { sendResponse({ rtt, url }); } catch (e) {} });
+    return true; // async
   }
   return false;
 });

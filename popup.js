@@ -74,7 +74,15 @@ import { DEVICES } from "./device-presets.js";
 import { rate as perfRate, fmtDuration, fmtBytes } from "./perf-core.js";
 import { DEV_OPS, applyDevOp } from "./devtools-core.js";
 import { fmtDate, ageString } from "./domain-core.js";
-import { normalizeTarget, pingStats } from "./ping-core.js";
+import {
+  normalizeTarget,
+  pingStats,
+  resolvePingUrl,
+  normalizePingMode,
+  DEFAULT_PING_TARGET,
+  PING_TARGET_KEY,
+  PING_MODE_KEY,
+} from "./ping-core.js";
 import { TARGET_LANGUAGES } from "./translate-core.js";
 import {
   listSessions,
@@ -1614,11 +1622,39 @@ document.getElementById("btn-domain").onclick = async () => {
 // from chrome.storage.session (the fetch timing + ICMP-free HTTPS round-trip run in background.js). ----
 (() => {
   const hostEl = document.getElementById("ping-host");
+  const modeEl = document.getElementById("ping-mode");
   const toggle = document.getElementById("ping-toggle");
   const spark = document.getElementById("ping-spark");
   const statEl = document.getElementById("ping-stat");
   const connEl = document.getElementById("ping-conn");
   if (!toggle || !spark) return;
+
+  // Shared target/mode (storage.local) — the Ping tool is where you set them; the rail chip + overview
+  // reuse them. Default: neutral host 8.8.8.8, fixed mode (never auto-pings the current page).
+  function syncModeUi() {
+    const page = modeEl && modeEl.value === "page";
+    if (hostEl) { hostEl.disabled = page; hostEl.style.opacity = page ? "0.5" : ""; }
+  }
+  (async () => {
+    try {
+      const r = await chrome.storage.local.get([PING_TARGET_KEY, PING_MODE_KEY]);
+      if (hostEl) hostEl.value = (r && typeof r[PING_TARGET_KEY] === "string" && r[PING_TARGET_KEY].trim()) ? r[PING_TARGET_KEY].trim() : DEFAULT_PING_TARGET;
+      if (modeEl) modeEl.value = normalizePingMode(r && r[PING_MODE_KEY]);
+    } catch (e) {
+      if (hostEl) hostEl.value = DEFAULT_PING_TARGET;
+    }
+    syncModeUi();
+  })();
+  async function persistCfg() {
+    try {
+      await chrome.storage.local.set({
+        [PING_TARGET_KEY]: (hostEl && hostEl.value.trim()) || DEFAULT_PING_TARGET,
+        [PING_MODE_KEY]: normalizePingMode(modeEl && modeEl.value),
+      });
+    } catch (e) {}
+  }
+  if (modeEl) modeEl.onchange = () => { syncModeUi(); persistCfg(); };
+  if (hostEl) hostEl.addEventListener("change", persistCfg);
 
   // navigator.connection summary (Chromium only).
   try {
@@ -1675,8 +1711,13 @@ document.getElementById("btn-domain").onclick = async () => {
 
   async function start() {
     const tab = await getActiveTab();
-    const url = normalizeTarget(hostEl.value, tab && tab.url);
-    if (!url) { showStatus("Enter a host, or open a normal web page.", true); return; }
+    const mode = normalizePingMode(modeEl && modeEl.value);
+    const url = resolvePingUrl(mode, hostEl.value, tab && tab.url);
+    if (!url) {
+      showStatus(mode === "page" ? "Open a normal web page to ping this tab." : "Enter a host/IP to ping.", true);
+      return;
+    }
+    await persistCfg();
     running = true; curUrl = url; buf = [];
     toggle.textContent = "Stop";
     statEl.textContent = "Pinging " + url + " …";

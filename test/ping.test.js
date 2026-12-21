@@ -1,6 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeTarget, pingStats, pingBadgeText, pingBadgeColor } from "../ping-core.js";
+import {
+  normalizeTarget,
+  pingStats,
+  pingBadgeText,
+  pingBadgeColor,
+  resolvePingUrl,
+  normalizePingMode,
+  DEFAULT_PING_TARGET,
+} from "../ping-core.js";
+
+test("normalizePingMode: only fixed|page, default fixed", () => {
+  assert.equal(normalizePingMode("page"), "page");
+  assert.equal(normalizePingMode("fixed"), "fixed");
+  assert.equal(normalizePingMode(""), "fixed");
+  assert.equal(normalizePingMode(undefined), "fixed");
+  assert.equal(normalizePingMode("whatever"), "fixed");
+});
+
+test("resolvePingUrl: fixed target (default 8.8.8.8) vs this-tab", () => {
+  assert.equal(DEFAULT_PING_TARGET, "8.8.8.8");
+  // fixed mode → the configured target
+  assert.equal(resolvePingUrl("fixed", "1.1.1.1", "https://site.test/x"), "https://1.1.1.1/");
+  // fixed mode, empty target → falls back to the default (NOT the tab)
+  assert.equal(resolvePingUrl("fixed", "", "https://site.test/x"), "https://8.8.8.8/");
+  // unknown mode behaves as fixed
+  assert.equal(resolvePingUrl("?", "example.com", "https://site.test/x"), "https://example.com/");
+  // page mode → the current tab's origin
+  assert.equal(resolvePingUrl("page", "8.8.8.8", "https://site.test/deep/path"), "https://site.test/");
+  // page mode with no tab URL → null
+  assert.equal(resolvePingUrl("page", "8.8.8.8", ""), null);
+});
 
 test("normalizeTarget", () => {
   assert.equal(normalizeTarget("8.8.8.8"), "https://8.8.8.8/");

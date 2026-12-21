@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.46.0
+
+- **Ping: default to a neutral target (8.8.8.8), never the current page, to spare traffic-sensitive
+  sites.** Every ping surface is **off by default** and now shares one **target + mode** (set in the
+  Ping tool): **Fixed host** (default `8.8.8.8`) or **This tab** (ping the current page's origin).
+  Previously the rail live-ping chip and the Overview "Network" row self-pinged the *current page's*
+  origin every few seconds whenever shown — which quietly hammered your own Cloudflare Pages/Workers.
+  Now, in the default **Fixed** mode, the rail chip and Overview probe the neutral target via the
+  service worker (a `ping-probe` message), so **no traffic hits the page** unless you pick **This tab**.
+  The Ping tool prefills the target (remembered) and the mode is persisted (`pingTarget` / `pingMode`).
+  New pure helpers `resolvePingUrl` / `normalizePingMode` in `ping-core.js` (+ tests).
+
 ## 1.43.0
 
 - **Fix: Login sessions now switch correctly when the auth cookie lives on a sibling subdomain
