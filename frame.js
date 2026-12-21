@@ -27,6 +27,7 @@ let deviceId = params.get("device") || "";
 let landscape = false;
 let targetUrl = sanitizeTargetUrl(params.get("url") || "") || "https://example.com/";
 let started = false;
+const FRAME_SESSION_KEY = "frameViewLast";
 
 function deviceById(id) {
   return DEVICES.find((d) => d.id === id) || DEVICES.find((d) => d.mobile) || DEVICES[0];
@@ -146,6 +147,23 @@ $("grant").onclick = async () => {
 
 // --- boot ---
 async function boot() {
+  // Keep the address bar clean: the device/url come in as a query the first time, but it's long and
+  // ugly. Remember them in session storage, then strip the query so the bar just shows ".../frame.html"
+  // (the chrome-extension:// origin itself can't be hidden). On a full reload (clean URL, no query) we
+  // restore the last device/url from session storage.
+  if (params.has("device") || params.has("url")) {
+    try { await chrome.storage.session.set({ [FRAME_SESSION_KEY]: { device: deviceId, url: targetUrl } }); } catch (e) {}
+    try { history.replaceState(null, "", "frame.html"); } catch (e) {}
+  } else {
+    try {
+      const r = await chrome.storage.session.get(FRAME_SESSION_KEY);
+      const s = r && r[FRAME_SESSION_KEY];
+      if (s) {
+        if (s.device && DEVICES.some((d) => d.id === s.device)) { deviceId = s.device; selDevice.value = deviceId; }
+        if (s.url) { targetUrl = sanitizeTargetUrl(s.url) || targetUrl; urlInput.value = targetUrl; }
+      }
+    } catch (e) {}
+  }
   // Need all-sites host access for the DNR modifyHeaders + MAIN-world spoofer registration.
   const has = await chrome.permissions.contains({ origins: ["*://*/*"] }).catch(() => false);
   if (!has) { showGate(true); return; }

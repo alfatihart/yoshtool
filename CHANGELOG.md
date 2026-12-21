@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.47.1
+
+- **Frame view: clean address bar.** The long `?device=…&url=…` query is now read once, remembered in
+  session storage, and stripped from the URL (via `history.replaceState`), so the bar just shows
+  `chrome-extension://…/frame.html`. A full reload of the frame tab restores the last device/URL from
+  session storage. (The `chrome-extension://` origin itself can't be hidden — it's an extension page.)
+
 ## 1.47.0
 
 - **New: "Frame view" — a live device-frame simulator (iframe + phone bezel), separate from Device
