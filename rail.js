@@ -22,7 +22,7 @@
   let st = { railOpen: false, railSide: "right", railTop: 0.5, railDisabledHosts: [], railPing: false, pingMode: "fixed" };
   let mounted = false;
   let hostEl = null, root = null, wrap = null, panel = null, handleEl = null;
-  let chipEl = null, pvalEl = null, pdotEl = null, pingTimer = 0, lastRtt = null, lastProbeUrl = null;
+  let chipEl = null, pvalEl = null, pdotEl = null, pingTimer = 0, lastRtt = null;
   let ovEl = null, ovBtnEl = null, ovOpen = false, ovLiveTimer = 0, lcpObs = null, clsObs = null, lcpMs = null, clsVal = 0;
   let railTickListener = null; // background push of each ping sample (instant chip/overview sync)
   let dragging = false, moved = false, dragDX = 0, dragStartY = 0, dragStartClientY = 0;
@@ -144,25 +144,6 @@
         .finally(() => clearTimeout(to));
     });
   }
-  // Fixed-mode probe: ask the background to ping the shared neutral target (default 8.8.8.8) and
-  // return its RTT. This keeps traffic OFF the current page (important for your own Cloudflare
-  // Pages/Workers) — the page is only pinged in "page" mode (pingOnce below).
-  function probeFixed() {
-    return new Promise((resolve) => {
-      if (!contextAlive()) { resolve(null); return; }
-      try {
-        chrome.runtime.sendMessage({ cmd: "ping-probe" }, (r) => {
-          void chrome.runtime.lastError;
-          if (r && r.url) lastProbeUrl = r.url;
-          resolve(r && typeof r.rtt === "number" ? r.rtt : null);
-        });
-      } catch (e) { resolve(null); }
-    });
-  }
-  // Ping per the shared mode: "page" self-pings this origin; "fixed" probes the neutral target.
-  function selfOrProbe() {
-    return st.pingMode === "page" ? pingOnce() : probeFixed();
-  }
   function paintChip(rtt) {
     lastRtt = rtt;
     if (!pvalEl || !pdotEl) return;
@@ -188,14 +169,21 @@
     return null;
   }
   async function pingTick() {
-    let delay = 3000;
-    const st = await queryPingState();
-    if (st && st.active && st.url && Array.isArray(st.buf)) {
-      paintChip(lastOf(st.buf));
+    let delay = 2000;
+    const ps = await queryPingState();
+    if (ps && ps.active && ps.url && Array.isArray(ps.buf)) {
+      // The Ping tool is running (any mode) → mirror its latest sample.
+      paintChip(lastOf(ps.buf));
       delay = 1000;
-    } else {
-      paintChip(await selfOrProbe());
+    } else if (st.pingMode === "page") {
+      // "This tab" mode: the chip actively pings THIS page's origin (the per-page option).
+      paintChip(await pingOnce());
       delay = 3000;
+    } else {
+      // "Fixed host" mode and the tool is stopped → the chip is just a mirror, so stay idle (show "—",
+      // no traffic). Press Start in the Ping tool to measure the fixed host. Keep polling to notice it.
+      paintChip(null);
+      delay = 2000;
     }
     if (pingRunning) pingTimer = setTimeout(pingTick, delay);
   }
@@ -339,16 +327,18 @@
           vEl.textContent = fmtMs(last);
           vEl.style.color = vcolor(last, 100, 300);
           if (rowEl) rowEl.title = "Live ping from the Ping (latency) tool to " + host + " — not this page.";
-        } else {
-          const page = st.pingMode === "page";
-          let host = "this site";
-          if (!page) { try { host = new URL(lastProbeUrl).host; } catch (e) { host = "target"; } }
-          kEl.textContent = "ping · " + host;
+        } else if (st.pingMode === "page") {
+          // "This tab" mode: show the rail's own round-trip to this page's origin.
+          kEl.textContent = "ping · this site";
           vEl.textContent = fmtMs(lastRtt);
           vEl.style.color = vcolor(lastRtt, 100, 300);
-          if (rowEl) rowEl.title = page
-            ? "HTTP round-trip to THIS page's origin (ping mode: This tab)."
-            : "HTTP round-trip to the neutral ping target (" + host + ") — not this page. Change in the Ping tool.";
+          if (rowEl) rowEl.title = "HTTP round-trip to THIS page's origin (ping mode: This tab).";
+        } else {
+          // "Fixed host" mode, tool stopped → idle (mirror only). Start the Ping tool to measure.
+          kEl.textContent = "ping · fixed host";
+          vEl.textContent = "—";
+          vEl.style.color = "var(--muted, #9aa1ab)";
+          if (rowEl) rowEl.title = "Fixed-host ping is stopped. Press Start in the Ping (latency) tool to measure — nothing is pinged while stopped.";
         }
       });
     } catch (e) {}
@@ -372,9 +362,10 @@
     clearInterval(ovLiveTimer);
     ovLiveTimer = setInterval(refreshOverviewPing, 1000); // keep the ping row live while open
     document.addEventListener("keydown", onOvKey, true);
-    // If the ping chip isn't running, kick a single ping (per shared mode) so the Network row isn't "—".
-    if (!pingRunning && lastRtt == null) {
-      try { selfOrProbe().then((rtt) => { lastRtt = rtt; if (ovOpen) refreshOverviewPing(); }); } catch (e) {}
+    // In "This tab" mode, kick a single self-ping so the Network row isn't "—". In "Fixed host" mode
+    // we don't probe here (the row mirrors the Ping tool, which may be stopped) — avoids stray traffic.
+    if (!pingRunning && lastRtt == null && st.pingMode === "page") {
+      try { pingOnce().then((rtt) => { lastRtt = rtt; if (ovOpen) refreshOverviewPing(); }); } catch (e) {}
     }
   }
   function closeOverview() {

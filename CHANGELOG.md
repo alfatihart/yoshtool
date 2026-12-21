@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.46.1
+
+- **Fix: in "Fixed host" mode the rail ping chip / Overview kept pinging after you pressed Stop.** The
+  chip ran its own probe loop against the fixed target (8.8.8.8) independently of the Ping tool, so
+  "Stop" didn't actually stop it. Now, in Fixed-host mode the chip + Overview are a pure **mirror** of
+  the Ping tool: they show its live samples while it runs and go **idle ("—", no traffic)** when it's
+  stopped. **"This tab"** mode is unchanged — the chip still actively pings the current page's origin
+  (that's its purpose). Press Start in the Ping tool to measure the fixed host.
+
 ## 1.46.0
 
 - **Ping: default to a neutral target (8.8.8.8), never the current page, to spare traffic-sensitive
