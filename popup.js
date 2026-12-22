@@ -1805,8 +1805,9 @@ document.getElementById("btn-edit-page").onclick = async () => {
     customRow.style.display = sel.value === "custom" ? "" : "none";
   }
 
-  // "Frame view" — opens the iframe/bezel simulator (frame.html) in a new tab for the active tab's
-  // URL + the selected device (falls back to the first phone when "Off"/"Custom" is selected).
+  // "Frame view" — injects the bezel simulator as an OVERLAY on the active tab (address bar keeps the
+  // site URL). Defaults to previewing the current page + the selected device (first phone for
+  // Off/Custom). The overlay frames the current page reliably (same-origin); other URLs are best-effort.
   const btnFrameView = document.getElementById("btn-frame-view");
   if (btnFrameView) {
     btnFrameView.onclick = async () => {
@@ -1816,17 +1817,20 @@ document.getElementById("btn-edit-page").onclick = async () => {
         device = phone ? phone.id : "";
       }
       const tab = await getActiveTab();
+      if (!tab?.id) { showStatus("No active tab.", true); return; }
       let url = "";
       try {
         const u = new URL(tab?.url || "");
         if (u.protocol === "http:" || u.protocol === "https:") url = u.href;
       } catch {}
-      const q = new URLSearchParams();
-      if (device) q.set("device", device);
-      if (url) q.set("url", url);
-      const dest = chrome.runtime.getURL("frame.html") + (q.toString() ? "?" + q.toString() : "");
-      chrome.tabs.create({ url: dest });
-      window.close();
+      if (!url) { showStatus("Open a normal web page (http/https) to use Frame view.", true); return; }
+      if (!(await isGlobalGranted())) {
+        showStatus("Frame view needs all-sites access — enable it in Protect (popup blocker / rail) first.", true, true);
+        return;
+      }
+      const res = await chrome.runtime.sendMessage({ type: "frame-overlay:open", tabId: tab.id, tabUrl: url, deviceId: device, url }).catch(() => null);
+      if (res && res.ok) window.close();
+      else showStatus("Couldn't open Frame view: " + ((res && res.error) || "unknown"), true, true);
     };
   }
   function buildState() {

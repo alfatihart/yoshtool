@@ -69,6 +69,7 @@ import {
   buildFrameUaRule,
 } from "./device-frame-core.js";
 import {
+  DEVICES,
   getDevice,
   getLiveChromeMajor,
   buildMetricsOverride,
@@ -1673,10 +1674,65 @@ async function syncFrameView() {
   const base = chrome.runtime.getURL("frame.html");
   const tabs = await chrome.tabs.query({}).catch(() => []);
   const anyOpen = tabs.some((t) => typeof t.url === "string" && t.url.startsWith(base));
-  if (!anyOpen) await teardownFrameView();
+  if (!anyOpen && frameOverlays.size === 0) await teardownFrameView();
 }
 
-chrome.tabs.onRemoved.addListener(() => { syncFrameView(); });
+chrome.tabs.onRemoved.addListener((tid) => { closeFrameOverlay(tid); syncFrameView(); });
+
+// --- Frame view OVERLAY (injected into the ACTIVE tab, so the address bar keeps the site URL) ---
+// Unlike the frame.html tab, the overlay's iframe is initiated by the HOST page, so the DNR rules are
+// scoped to the host page's domain(s) where an overlay is currently open (not the extension id).
+const frameOverlays = new Map(); // tabId -> { host, deviceId, url }
+let frameOverlayUa = "";
+
+function overlayHosts() {
+  return [...new Set([...frameOverlays.values()].map((o) => o.host).filter(Boolean))];
+}
+async function syncOverlayDnr() {
+  const hosts = overlayHosts();
+  if (!hosts.length) { await teardownFrameView(); return; }
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [FRAME_DNR_STRIP_ID, FRAME_DNR_UA_ID],
+      addRules: buildFrameDnrRules(hosts, frameOverlayUa || ""),
+    });
+    await registerFrameSpoofer();
+  } catch (e) {}
+}
+async function openFrameOverlay({ tabId, tabUrl, deviceId, url }) {
+  if (tabId == null) return { ok: false, error: "No active tab." };
+  if (!(await isGlobalGranted())) return { ok: false, error: "All-sites access is required — enable it first (e.g. the popup blocker / rail toggle)." };
+  let host = "";
+  try { host = new URL(tabUrl).hostname; } catch (e) {}
+  const dev = DEVICES.find((d) => d.id === deviceId) || DEVICES.find((d) => d.mobile) || DEVICES[0];
+  frameOverlays.set(tabId, { host, deviceId: dev ? dev.id : "", url: url || tabUrl || "" });
+  frameOverlayUa = (dev && dev.ua) || frameOverlayUa;
+  await syncOverlayDnr();
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["frame-overlay.js"] });
+  } catch (err) {
+    frameOverlays.delete(tabId);
+    await syncOverlayDnr();
+    return { ok: false, error: "Couldn't open the overlay on this page: " + err.message };
+  }
+  return { ok: true };
+}
+async function setOverlayUa(ua) {
+  frameOverlayUa = ua || frameOverlayUa;
+  if (!overlayHosts().length) return;
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [FRAME_DNR_UA_ID],
+      addRules: [buildFrameUaRule(overlayHosts(), frameOverlayUa || "")],
+    });
+  } catch (e) {}
+}
+async function closeFrameOverlay(tabId) {
+  if (tabId != null && frameOverlays.has(tabId)) {
+    frameOverlays.delete(tabId);
+    await syncOverlayDnr();
+  }
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "capture") {
@@ -1697,6 +1753,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message?.type === "frame-view:stop") {
     syncFrameView();
+    return false;
+  }
+  if (message?.type === "frame-overlay:open") {
+    openFrameOverlay({ tabId: message.tabId, tabUrl: message.tabUrl, deviceId: message.deviceId, url: message.url })
+      .then((r) => { try { sendResponse(r); } catch (e) {} });
+    return true; // async
+  }
+  if (message?.type === "frame-overlay:config") {
+    const cfg = frameOverlays.get(sender?.tab?.id);
+    try { sendResponse({ devices: DEVICES, deviceId: cfg ? cfg.deviceId : "", url: cfg ? cfg.url : "" }); } catch (e) {}
+    return false;
+  }
+  if (message?.type === "frame-overlay:ua") {
+    setOverlayUa(message.ua).then(() => { try { sendResponse({ ok: true }); } catch (e) {} });
+    return true; // async
+  }
+  if (message?.type === "frame-overlay:close") {
+    closeFrameOverlay(sender?.tab?.id);
     return false;
   }
   if (message?.cmd && String(message.cmd).startsWith("pb-")) {

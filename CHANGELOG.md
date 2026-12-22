@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.48.0
+
+- **Frame view now runs as an in-page overlay on the active tab — the address bar keeps the site URL
+  (no `chrome-extension://…/frame.html`).** Tools → Device mode → **⤢ Frame view** now injects the
+  bezel simulator as a Shadow-DOM overlay over the current page (like Mobile Simulator extensions)
+  instead of opening a separate extension tab. It defaults to previewing the current page (same-origin
+  → loads reliably); other URLs typed in the frame are best-effort. The request rewriting (strip
+  XFO/CSP, set device UA) and the MAIN-world spoofer are now **scoped to the host page's domain** while
+  an overlay is open there, and torn down when it closes (Close / Esc) or the tab is closed. New file:
+  `frame-overlay.js`. (The old `frame.html` tab still works if opened directly, but the button no
+  longer uses it.) Caveat: a page's own `frame-src` CSP can block embedding a *different* origin; for
+  that, use CDP Device mode or open the site first.
+
 ## 1.47.0
 
 - **New: "Frame view" — a live device-frame simulator (iframe + phone bezel), separate from Device

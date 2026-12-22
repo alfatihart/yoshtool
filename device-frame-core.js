@@ -21,11 +21,14 @@ export const CLIENT_HINT_HEADERS = [
   "sec-ch-ua-full-version-list", "sec-ch-ua-wow64",
 ];
 
-// The two session DNR rules that let OUR extension iframe load arbitrary sites and render mobile.
-// `initiatorDomains: [extId]` scopes them to frames our own pages initiate — NOT normal browsing —
-// so clickjacking protection is only dropped for the simulator, not the whole browser.
-export function buildFrameDnrRules(extId, ua) {
-  const condition = { resourceTypes: ["sub_frame"], initiatorDomains: [String(extId)] };
+// The two session DNR rules that let the simulator iframe load arbitrary sites and render mobile.
+// `initiators` scopes them to sub-frames whose INITIATOR is one of the given domains — the extension
+// id (frame.html tab mode) or the host page(s) where an in-page overlay is open — NOT normal browsing,
+// so clickjacking protection is only dropped for the simulator, not the whole browser. Accepts a
+// single domain or an array.
+export function buildFrameDnrRules(initiators, ua) {
+  const arr = (Array.isArray(initiators) ? initiators : [initiators]).map(String).filter(Boolean);
+  const condition = { resourceTypes: ["sub_frame"], initiatorDomains: arr };
   return [
     {
       id: FRAME_DNR_STRIP_ID,
